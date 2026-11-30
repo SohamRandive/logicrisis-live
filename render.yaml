@@ -1,0 +1,10 @@
+# Render blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: logicrisis
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: LOGICRISIS_GRADIO
+        value: "0"

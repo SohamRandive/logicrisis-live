@@ -1,0 +1,35 @@
+/* Controls and labels that connect the design to the Python simulation (live.js) */
+.cc-setup{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 20px;border-bottom:1px solid var(--border);
+  background:rgba(6,6,18,.55);font-family:var(--mono);font-size:11px;color:var(--muted2)}
+.cc-setup label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.cc-setup select,.cc-setup input[type=number]{background:var(--s2);color:var(--text);border:1px solid var(--border2);border-radius:8px;
+  padding:6px 9px;font-family:var(--mono);font-size:11px}
+.cc-setup select:focus-visible,.cc-setup input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.cc-setup input[type=number]{width:84px}.cc-setup input[type=checkbox]{accent-color:var(--cyan)}
+body:not(.mode-real) .cc-setup .real-only{display:none}
+.mode-chip{padding:4px 11px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.5px;
+  color:var(--amber);border:1px solid rgba(255,176,32,.35);background:rgba(255,176,32,.08)}
+.mode-chip.real{color:var(--green);border-color:rgba(0,255,157,.35);background:rgba(0,255,157,.08)}
+.ship-tip{background:rgba(6,6,18,.9)!important;border:1px solid rgba(0,230,204,.45)!important;color:var(--teal)!important;
+  font-family:var(--mono)!important;font-size:10px!important;padding:1px 6px!important;box-shadow:none!important}
+.ship-tip::before{display:none}
+.cargo-item.late{border-color:rgba(255,176,32,.25)}.cargo-item.missed{border-color:rgba(255,68,102,.22);background:rgba(255,68,102,.04)}
+.turn-step.todo{opacity:.45;cursor:default}.turn-step.unused{opacity:.18}
+.turn-track.dense .t-name{display:none}.turn-track.dense .turn-step{min-width:0;padding-left:2px;padding-right:2px}
+.turn-track.dense .t-label{font-size:9px;white-space:nowrap}
+.reward-card.r7{grid-column:2}.reward-card.r7 .rtag{background:rgba(0,230,204,.14);color:var(--teal)}.reward-card.r7 .glowline{background:var(--teal)}
+@media(max-width:900px){.reward-card.r7{grid-column:auto}}
+.src-state{margin-top:10px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.src-state.ok{color:var(--green)}.src-state.error{color:var(--red)}
+.leaflet-control-attribution{background:transparent!important;color:rgba(255,255,255,.35)!important;font-size:9px!important}
+/* The map zooms in quarter steps, which leaves hairline gaps between tiles */
+.leaflet-container img.leaflet-tile{width:257px!important;height:257px!important;mix-blend-mode:normal}
+.hud-row{gap:10px}#hud-dis-city{font-size:10px;text-align:right}
+/* Keep the whole command center on one laptop screen */
+@media(min-width:1101px) and (max-height:900px){
+  .cc-body,#leaflet-map{min-height:max(460px,calc(100vh - 245px))}
+  .rail{max-height:max(460px,calc(100vh - 245px))}
+  .map-legend{left:auto;right:14px;bottom:26px}
+}
+
+html,body{overflow-x:clip}

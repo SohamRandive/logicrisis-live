@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LogiCrisis v2 — Supply Chain Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root {
+    --bg:     #070710;
+    --s1:     #0d0d1f;
+    --s2:     rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --cyan:   #00d4ff;
+    --green:  #00ff88;
+    --amber:  #ffaa00;
+    --red:    #ff4444;
+    --indigo: #5965d3;
+    --purple: #a855f7;
+    --pink:   #ec4899;
+    --text:   #e2e8f0;
+    --muted:  rgba(255,255,255,0.38);
+    --font:   'Space Grotesk', sans-serif;
+    --mono:   'JetBrains Mono', monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── BG ─────────────────────────────────────────────────────── */
+  #bg-canvas {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 0; opacity: 0.25;
+  }
+  .grid-overlay {
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(89,101,211,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(89,101,211,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  header {
+    position: relative; z-index: 1000;
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 20px; height: 52px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(7,7,16,0.92);
+    backdrop-filter: blur(16px);
+  }
+  .logo {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 16px; font-weight: 700; letter-spacing: -0.3px;
+  }
+  .logo-icon {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: linear-gradient(135deg, var(--indigo), var(--cyan));
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .badge {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.5px;
+    padding: 2px 7px; border-radius: 4px;
+    background: rgba(89,101,211,0.18); border: 1px solid rgba(89,101,211,0.35);
+    color: #818cf8;
+  }
+  .header-center { flex: 1; display: flex; justify-content: center; }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--s2);
+    font-size: 12px; font-family: var(--mono);
+    transition: border-color 0.4s;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 8px var(--green);
+    animation: pdot 2s infinite;
+  }
+  @keyframes pdot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .otif-badge {
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    padding: 4px 12px; border-radius: 6px;
+    border: 1px solid rgba(0,255,136,.28); background: rgba(0,255,136,.07);
+    color: var(--green); transition: all .5s;
+  }
+  .btn {
+    padding: 6px 16px; border-radius: 8px; border: none;
+    font-family: var(--font); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .2s;
+  }
+  .btn-primary {
+    background: var(--indigo); color: #fff;
+    box-shadow: 0 0 18px rgba(89,101,211,.35);
+  }
+  .btn-primary:hover { background: #6472e8; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: .5; cursor: default; transform: none; }
+  .btn-ghost {
+    background: var(--s2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,.08); }
+
+  /* ── Ships and sea lanes ────────────────────────────────────── */
+  .ship-wrap { position:relative; width:44px; height:44px; display:flex; align-items:center; justify-content:center; }
+  .ship-pulse { position:absolute; inset:0; border-radius:50%; border:2px solid #00e6cc; animation:ship-pulse 1.6s ease-out infinite; }
+  .ship-tip { background:rgba(13,13,31,.9)!important; border:1px solid #00e6cc66!important; color:#00e6cc!important;
+    font-family:var(--mono)!important; font-size:10px!important; padding:1px 6px!important; box-shadow:none!important; }
+  .ship-tip::before { display:none; }
+  .ship-body { font-size:24px; position:relative; z-index:2; }
+  @keyframes ship-pulse { 0%{transform:scale(.5);opacity:.9} 100%{transform:scale(1.15);opacity:0} }
+  .port-mark { font-size:13px; line-height:16px; text-align:center; filter:drop-shadow(0 0 5px #00e6cc); color:#00e6cc; }
+  .map-legend {
+    position:absolute; top:52px; left:13px; z-index:500; padding:8px 11px; border-radius:8px;
+    background:rgba(13,13,31,.85); border:1px solid var(--border);
+    font-family:var(--mono); font-size:10px; line-height:1.75; color:rgba(255,255,255,.72);
+  }
+  .map-legend i { display:inline-block; width:22px; margin-right:7px; vertical-align:middle; border-top:2px solid #00d4ff; }
+  .map-legend i.sea { border-top:2px dashed #00e6cc; } .map-legend i.shut { border-color:#ff4444; }
+  .map-legend span { display:inline-block; width:22px; margin-right:7px; text-align:center; }
+  .map-legend.no-sea .sea-only { display:none; }
+
+  /* ── Run controls + live sources ────────────────────────────── */
+  .controls { display:flex; align-items:center; gap:8px; }
+  .controls[hidden] { display:none; }
+  .controls select, .controls input[type=number] {
+    background: var(--s1); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 7px; font-family: var(--mono); font-size: 11px;
+  }
+  .controls select { max-width: 190px; }
+  .controls input[type=number] { width: 62px; }
+  header .btn, .otif-badge, .controls label { white-space: nowrap; }
+  .header-center { min-width: 0; }
+  .status-pill { min-width: 0; }
+  .status-pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-dot { flex: none; }
+  .controls select#c-task { width: 168px; } .controls select#c-policy { width: 132px; }
+  @media (max-width: 1500px) { header .badge { display: none; } .controls input[type=number] { width: 48px; } }
+  @media (max-width: 1360px) { header .mode-tag { display: none; } .controls select#c-task { width: 140px; } .controls select#c-policy { width: 110px; } }
+  /* The map zooms in quarter steps, which leaves hairline gaps between tiles */
+  .leaflet-container img.leaflet-tile { width: 257px !important; height: 257px !important; mix-blend-mode: normal; }
+  .controls label { font-size: 11px; color: rgba(255,255,255,.6); display:flex; gap:5px; align-items:center; }
+  .mode-tag {
+    font-family: var(--mono); font-size: 10px; font-weight:600; letter-spacing:.4px;
+    padding: 2px 8px; border-radius: 4px; white-space:nowrap;
+    border: 1px solid rgba(255,170,0,.4); color: var(--amber); background: rgba(255,170,0,.08);
+  }
+  .mode-tag.live { border-color: rgba(0,255,136,.4); color: var(--green); background: rgba(0,255,136,.08); }
+  .sources { padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 10.5px; line-height: 1.35; }
+  .src { display:flex; gap:7px; padding:2px 0; color: rgba(255,255,255,.62); }
+  .src i { flex:none; width:7px; height:7px; border-radius:50%; margin-top:4px; background: rgba(255,255,255,.25); }
+  .src.ok i { background: var(--green); } .src.error i { background: var(--red); }
+  .src b { color: var(--text); font-weight:600; }
+  .src span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .metrics-panel .reward-label { width:88px; white-space:nowrap; }
+  .metrics-panel .reward-row { margin-bottom:4px; }
+  .leaflet-control-attribution { background:transparent!important; color:rgba(255,255,255,.35)!important; font-size:9px!important; }
+  .agent-card[hidden] { display:none; }
+
+  /* ── Layout ─────────────────────────────────────────────────── */
+  main {
+    position: relative; z-index: 10;
+    flex: 1; display: grid;
+    grid-template-columns: 1fr 320px 300px;
+    overflow: hidden;
+  }
+
+  /* ── Map Panel ──────────────────────────────────────────────── */
+  .map-panel {
+    position: relative;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  .panel-header {
+    position: relative; z-index: 800;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11px; font-weight: 600; letter-spacing: .4px;
+    color: var(--muted); text-transform: uppercase;
+    background: rgba(7,7,16,.7); backdrop-filter: blur(8px);
+  }
+  .ph-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* Leaflet map */
+  #leaflet-map {
+    flex: 1;
+    z-index: 1;
+  }
+
+  /* Override Leaflet tiles to blend with dark theme */
+  .leaflet-tile-pane { filter: brightness(0.82) saturate(0.7); }
+
+  /* ── Truck marker ───────────────────────────────────────────── */
+  .truck-wrap {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .truck-body {
+    font-size: 22px; line-height: 1;
+    filter: drop-shadow(0 0 8px #00d4ff) drop-shadow(0 0 16px #00d4ff);
+    transition: filter .3s;
+  }
+  .truck-wrap.blocked .truck-body {
+    filter: drop-shadow(0 0 8px #ff4444) drop-shadow(0 0 16px #ff4444);
+  }
+  .truck-pulse {
+    position: absolute;
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 2px solid #00d4ff;
+    animation: tpulse 1.5s infinite;
+    pointer-events: none;
+  }
+  @keyframes tpulse {
+    0%   { transform: scale(.6); opacity: .9; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+
+  /* ── City marker ────────────────────────────────────────────── */
+  .city-marker {
+    display: flex; align-items: center; justify-content: center;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #070710;
+    border: 2px solid #00d4ff;
+    box-shadow: 0 0 10px #00d4ff, 0 0 20px rgba(0,212,255,.4);
+    cursor: pointer;
+    transition: all .4s;
+  }
+  .city-marker.disrupted {
+    border-color: #ff4444;
+    box-shadow: 0 0 10px #ff4444, 0 0 20px rgba(255,68,68,.4);
+    animation: disrupted-pulse 1s infinite;
+  }
+  .city-marker.recovering {
+    border-color: #ffaa00;
+    box-shadow: 0 0 10px #ffaa00;
+  }
+  @keyframes disrupted-pulse {
+    0%,100% { transform: scale(1); }
+    50%      { transform: scale(1.3); }
+  }
+  .city-label {
+    position: absolute; top: 16px; left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--mono); font-size: 9px; font-weight: 600;
+    color: rgba(255,255,255,.75);
+    white-space: nowrap; pointer-events: none;
+    text-shadow: 0 1px 4px #000;
+  }
+
+  /* Destination pin */
+  .dest-pin {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    animation: pin-bounce .6s ease-out;
+    filter: drop-shadow(0 0 6px #00ff88);
+  }
+  @keyframes pin-bounce {
+    0%   { transform: translateY(-20px) scale(.5); opacity: 0; }
+    60%  { transform: translateY(4px) scale(1.1); opacity: 1; }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  /* ── Map HUD overlay ────────────────────────────────────────── */
+  .map-hud {
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
+    z-index: 800;
+    display: flex; gap: 8px; pointer-events: none;
+  }
+  .hud-card {
+    background: rgba(7,7,16,.88);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    backdrop-filter: blur(12px);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .hud-val {
+    font-family: var(--mono); font-size: 16px; font-weight: 600;
+    color: var(--cyan);
+  }
+  .hud-label {
+    font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px;
+  }
+  .hud-cargo {
+    flex: 1;
+    background: rgba(7,7,16,.88);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    backdrop-filter: blur(12px);
+  }
+  .hud-cargo-title {
+    font-size: 9px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .5px; margin-bottom: 4px;
+  }
+  .cargo-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .cargo-pill {
+    font-family: var(--mono); font-size: 9px;
+    padding: 2px 7px; border-radius: 10px;
+    border: 1px solid; transition: all .4s;
+  }
+  .cargo-pill.transit   { border-color: #00d4ff44; color:#00d4ff; background:rgba(0,212,255,.08); }
+  .cargo-pill.DELIVERED { border-color: #00ff8844; color:#00ff88; background:rgba(0,255,136,.08); }
+  .cargo-pill.BLOCKED   { border-color: #ff444444; color:#ff4444; background:rgba(255,68,68,.08); }
+  .cargo-pill.REROUTING { border-color: #ffaa0044; color:#ffaa00; background:rgba(255,170,0,.08); }
+  .cargo-pill.LATE      { border-color: #ffaa0044; color:#ffaa00; background:rgba(255,170,0,.08); }
+  .cargo-pill.pending   { border-color: rgba(255,255,255,.15); color:var(--muted); background:transparent; }
+
+  /* ── Agent panel ────────────────────────────────────────────── */
+  .agents-panel {
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .agents-grid {
+    flex: 1; display: flex; flex-direction: column;
+    overflow-y: auto; gap: 1px; background: var(--border);
+  }
+  .agents-grid::-webkit-scrollbar { width: 3px; }
+  .agents-grid::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .agent-card {
+    background: var(--s1); padding: 11px 14px;
+    display: flex; flex-direction: column; gap: 7px;
+    position: relative; overflow: hidden; transition: background .3s;
+    flex-shrink: 0;
+  }
+  .agent-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--agent-color); box-shadow: 0 0 10px var(--agent-color);
+  }
+  .agent-card.active { background: rgba(89,101,211,.05); }
+  .agent-header { display: flex; align-items: center; gap: 8px; }
+  .agent-icon {
+    width: 26px; height: 26px; border-radius: 6px;
+    background: rgba(255,255,255,.06); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .agent-meta { flex: 1; min-width: 0; }
+  .agent-name { font-size: 12px; font-weight: 600; }
+  .agent-role { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+  .agent-reward {
+    font-family: var(--mono); font-size: 14px; font-weight: 600;
+    color: var(--agent-color); transition: all .5s;
+  }
+  .action-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 4px;
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    color: var(--muted); transition: all .4s; width: fit-content;
+  }
+  .action-badge.live {
+    background: rgba(var(--ar),var(--ag),var(--ab),.13);
+    border-color: rgba(var(--ar),var(--ag),var(--ab),.38);
+    color: rgb(var(--ar),var(--ag),var(--ab));
+  }
+  .reasoning {
+    font-size: 10px; color: var(--muted); font-family: var(--mono);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .coalition-dot {
+    position: absolute; top: 10px; right: 10px;
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--indigo); box-shadow: 0 0 8px var(--indigo);
+    opacity: 0; transition: opacity .5s;
+  }
+  .coalition-dot.on { opacity: 1; }
+
+  /* ── Metrics panel ──────────────────────────────────────────── */
+  .metrics-panel { display: flex; flex-direction: column; overflow: hidden; }
+  .chart-wrap { padding: 10px 14px 6px; border-bottom: 1px solid var(--border); }
+  .chart-title {
+    font-size: 10px; font-weight: 600; letter-spacing: .4px;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 7px;
+  }
+  #otif-chart { width: 100% !important; height: 110px !important; }
+  .rewards-wrap { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .reward-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .reward-label { font-family: var(--mono); font-size: 10px; color: var(--muted); width: 48px; }
+  .reward-bar-bg { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.06); overflow:hidden; }
+  .reward-bar { height: 100%; border-radius: 2px; transition: width .8s cubic-bezier(.4,0,.2,1); }
+  .reward-val { font-family: var(--mono); font-size: 10px; width: 34px; text-align: right; transition: color .4s; }
+  .event-log { flex: 1; overflow-y: auto; }
+  .event-log::-webkit-scrollbar { width: 3px; }
+  .event-log::-webkit-scrollbar-thumb { background: var(--border); }
+  .log-entry {
+    padding: 6px 14px; border-bottom: 1px solid rgba(255,255,255,.03);
+    display: flex; gap: 7px; align-items: flex-start;
+    animation: slidein .3s ease;
+  }
+  @keyframes slidein { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none} }
+  .log-turn { font-family: var(--mono); font-size: 9px; color: var(--muted); padding-top:2px; width:22px; flex-shrink:0; }
+  .log-icon { font-size: 12px; flex-shrink: 0; }
+  .log-text { font-size: 11px; line-height: 1.5; color: rgba(255,255,255,.7); }
+  .log-text strong { color: var(--text); }
+
+  /* ── Footer ─────────────────────────────────────────────────── */
+  footer {
+    position: relative; z-index: 1000;
+    border-top: 1px solid var(--border);
+    background: rgba(7,7,16,.92);
+    backdrop-filter: blur(12px);
+    padding: 8px 20px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .tl-track {
+    flex: 1; display: flex; align-items: center; gap: 0; position: relative;
+  }
+  .tl-line { position: absolute; left:0; right:0; top:50%; height:1px; background:var(--border); transform:translateY(-50%); }
+  .tl-progress {
+    position: absolute; left:0; top:50%; height:2px;
+    background: linear-gradient(90deg, var(--indigo), var(--cyan));
+    transform: translateY(-50%); border-radius:1px;
+    box-shadow: 0 0 8px var(--cyan);
+    transition: width .6s cubic-bezier(.4,0,.2,1);
+  }
+  .tl-step { position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px; }
+  .tl-dot {
+    width:9px;height:9px;border-radius:50%;
+    border:2px solid var(--border);background:var(--bg);transition:all .4s;
+  }
+  .tl-dot.done { background:var(--indigo);border-color:var(--indigo);box-shadow:0 0 8px rgba(89,101,211,.6); }
+  .tl-dot.now  { background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);animation:nowpulse 1.2s infinite; }
+  @keyframes nowpulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.4)} }
+  .tl-label { font-size:9px;font-family:var(--mono);color:var(--muted);text-align:center;max-width:60px;line-height:1.2; }
+  .footer-stats { display:flex;gap:20px; }
+  .stat { text-align:right; }
+  .stat-val { font-family:var(--mono);font-size:17px;font-weight:600;line-height:1; }
+  .stat-label { font-size:10px;color:var(--muted);margin-top:1px; }
+
+  /* ── Event banner ───────────────────────────────────────────── */
+  #event-banner {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+    z-index: 9999;
+    padding: 10px 22px; border-radius: 10px;
+    background: rgba(7,7,16,.95); border: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 10px;
+    pointer-events: none; opacity: 0; transition: opacity .3s;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  }
+  #event-banner.show { opacity: 1; }
+
+  /* Leaflet popup dark override */
+  .leaflet-popup-content-wrapper {
+    background: rgba(13,13,31,.95) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,.5) !important;
+    font-family: var(--mono) !important;
+    font-size: 11px !important;
+    border-radius: 8px !important;
+  }
+  .leaflet-popup-tip { background: rgba(13,13,31,.95) !important; }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="grid-overlay"></div>
+
+<!-- Event banner -->
+<div id="event-banner">
+  <span id="eb-icon"></span><span id="eb-text"></span>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌐</div>
+    LogiCrisis
+    <span class="badge">v2</span>
+  </div>
+  <span class="mode-tag" id="mode-tag">SCRIPTED PREVIEW</span>
+  <div class="controls" id="controls" hidden>
+    <select id="c-task" aria-label="Task"></select>
+    <select id="c-policy" aria-label="Policy">
+      <option value="heuristic">Heuristic agents</option>
+      <option value="llm">LLM agents</option>
+    </select>
+    <label>Seed <input type="number" id="c-seed" value="42" min="0" step="1"></label>
+    <label title="Block routes using current weather and disaster alerts"><input type="checkbox" id="c-live"> Live data</label>
+    <label title="Let agents ship port-bound cargo by sea"><input type="checkbox" id="c-sea" checked> Ships</label>
+  </div>
+  <div class="header-center">
+    <div class="status-pill">
+      <div class="status-dot" id="sdot"></div>
+      <span id="stext" style="font-family:var(--mono);font-size:11px">READY — PRESS RUN</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="otif-badge" id="otif-badge">OTIF — %</div>
+    <button class="btn btn-primary" id="run-btn" onclick="startSim()">▶ Run Simulation</button>
+    <button class="btn btn-ghost" onclick="resetSim()">↺ Reset</button>
+  </div>
+</header>
+
+<!-- Main -->
+<main>
+
+  <!-- Map Panel -->
+  <div class="map-panel">
+    <div class="panel-header">
+      <div class="ph-dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></div>
+      <span id="map-title">Supply Network — India · 10 Cities · 13 Routes</span>
+    </div>
+    <div id="leaflet-map"></div>
+    <div class="map-legend" id="map-legend">
+      <div><i></i>Road</div>
+      <div class="sea-only"><i class="sea"></i>Sea lane</div>
+      <div><i class="shut"></i>Blocked</div>
+      <div><span>🚚</span>Truck</div>
+      <div class="sea-only"><span>🚢</span>Ship</div>
+    </div>
+
+    <!-- HUD overlay -->
+    <div class="map-hud">
+      <div class="hud-card">
+        <div class="hud-val" id="hud-dist">—</div>
+        <div class="hud-label">Route km</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-val" id="hud-speed" style="color:var(--green)">—</div>
+        <div class="hud-label" id="hud-speed-l">Agent Speed</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-val" id="hud-eta" style="color:var(--amber)">—</div>
+        <div class="hud-label" id="hud-eta-l">ETA Turns</div>
+      </div>
+      <div class="hud-cargo">
+        <div class="hud-cargo-title">Cargo Status</div>
+        <div class="cargo-pills" id="cargo-pills"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agents -->
+  <div class="agents-panel">
+    <div class="panel-header">
+      <div class="ph-dot" style="background:var(--indigo);box-shadow:0 0 6px var(--indigo)"></div>
+      <span id="agents-title">6 AI Agents</span>
+    </div>
+    <div class="agents-grid" id="agents-grid"></div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics-panel">
+    <div class="panel-header">
+      <div class="ph-dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></div>
+      Metrics
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">OTIF Recovery</div>
+      <canvas id="otif-chart"></canvas>
+    </div>
+    <div class="rewards-wrap">
+      <div class="chart-title" style="margin-bottom:9px">Reward Breakdown</div>
+      <div id="reward-bars"></div>
+    </div>
+    <div id="sources-wrap" hidden>
+      <div class="panel-header">
+        <div class="ph-dot" style="background:var(--cyan);box-shadow:0 0 5px var(--cyan)"></div>
+        Real-World Data Sources
+      </div>
+      <div class="sources" id="sources">Loading…</div>
+    </div>
+    <div class="panel-header">
+      <div class="ph-dot" style="background:var(--amber);box-shadow:0 0 5px var(--amber)"></div>
+      Event Log
+    </div>
+    <div class="event-log" id="event-log"></div>
+  </div>
+
+</main>
+
+<!-- Footer -->
+<footer>
+  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);width:52px">
+    T<span id="tdisplay" style="color:var(--text);font-weight:600">0</span>
+  </div>
+  <div class="tl-track" id="tl-track">
+    <div class="tl-line"></div>
+    <div class="tl-progress" id="tl-prog" style="width:0%"></div>
+  </div>
+  <div class="footer-stats">
+    <div class="stat">
+      <div class="stat-val" id="fs-del" style="color:var(--green)">0/5</div>
+      <div class="stat-label">Delivered</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="fs-blk" style="color:var(--red)">0</div>
+      <div class="stat-label">Blocked</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="fs-coal" style="color:var(--indigo)">—</div>
+      <div class="stat-label">Coalition</div>
+    </div>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  DATA — Real LogiCrisis topology
+// ══════════════════════════════════════════════════════════════════
+
+const CITY_LL = {
+  Mumbai:    [19.0760, 72.8777],
+  Delhi:     [28.7041, 77.1025],
+  Kolkata:   [22.5726, 88.3639],
+  Chennai:   [13.0827, 80.2707],
+  Bangalore: [12.9716, 77.5946],
+  Hyderabad: [17.3850, 78.4867],
+  Pune:      [18.5204, 73.8567],
+  Ahmedabad: [23.0225, 72.5714],
+  Jaipur:    [26.9124, 75.7873],
+  Surat:     [21.1702, 72.8311],
+};
+
+const ROUTES = [
+  { id:"Mumbai-Pune",        from:"Mumbai",    to:"Pune",      dist:150  },
+  { id:"Mumbai-Ahmedabad",   from:"Mumbai",    to:"Ahmedabad", dist:530  },
+  { id:"Mumbai-Surat",       from:"Mumbai",    to:"Surat",     dist:290  },
+  { id:"Delhi-Jaipur",       from:"Delhi",     to:"Jaipur",    dist:280  },
+  { id:"Delhi-Ahmedabad",    from:"Delhi",     to:"Ahmedabad", dist:950  },
+  { id:"Kolkata-Hyderabad",  from:"Kolkata",   to:"Hyderabad", dist:1500 },
+  { id:"Chennai-Bangalore",  from:"Chennai",   to:"Bangalore", dist:350  },
+  { id:"Chennai-Hyderabad",  from:"Chennai",   to:"Hyderabad", dist:630  },
+  { id:"Bangalore-Hyderabad",from:"Bangalore", to:"Hyderabad", dist:570  },
+  { id:"Bangalore-Pune",     from:"Bangalore", to:"Pune",      dist:840  },
+  { id:"Pune-Hyderabad",     from:"Pune",      to:"Hyderabad", dist:560  },
+  { id:"Ahmedabad-Jaipur",   from:"Ahmedabad", to:"Jaipur",    dist:670  },
+  { id:"Surat-Ahmedabad",    from:"Surat",     to:"Ahmedabad", dist:260  },
+];
+
+// Paths keep to open water: around Sri Lanka, then up the Hooghly to Kolkata.
+// Distances come from environment/world.py SEA_EDGES.
+const WEST_COAST=[[18.85,72.5],[15.5,73.1],[12.5,74.2],[9.8,75.7],[7.5,77.3],[5.5,80.0],[5.5,81.2],[7.0,82.4]];
+const HOOGHLY=[[19.8,87.3],[20.8,87.9],[21.5,88.1],[22.05,88.1]];
+const SEA_LANES = [
+  { from:"Mumbai",  to:"Chennai", via:[...WEST_COAST,[10.0,81.4],[12.6,80.8]] },
+  { from:"Chennai", to:"Kolkata", via:[[13.5,80.9],[16.0,82.8],[18.6,85.3],...HOOGHLY] },
+  { from:"Mumbai",  to:"Kolkata", via:[...WEST_COAST,[13.0,84.6],...HOOGHLY] },
+];
+const PORTS = ["Mumbai","Chennai","Kolkata"];
+
+const AGENTS = [
+  { id:"carrier_0",        label:"Carrier",      icon:"🚚", color:"#00d4ff" },
+  { id:"warehouse_0",      label:"Warehouse",    icon:"🏭", color:"#00ff88" },
+  { id:"customs_broker_0", label:"Customs",      icon:"📋", color:"#ffaa00" },
+  { id:"insurer_0",        label:"Insurer",      icon:"🛡️", color:"#a855f7" },
+  { id:"shipper_0",        label:"Shipper",      icon:"📦", color:"#f97316" },
+  { id:"geo_analyst_0",    label:"GeoAnalyst",   icon:"🌐", color:"#ec4899" },
+];
+
+// Truck journeys in the simulation (city to city, per turn)
+const JOURNEYS = [
+  // Turn 0 – static setup
+  [],
+  // Turn 1 – carrier reroutes; truck moves Delhi→Jaipur
+  [{ from:"Delhi",     to:"Jaipur",    routeId:"Delhi-Jaipur",      color:"#00d4ff", label:"C001" }],
+  // Turn 2 – coalition; truck C002 rerouted Mumbai→Kolkata via Hyderabad
+  [{ from:"Mumbai",    to:"Hyderabad", routeId:"Kolkata-Hyderabad",  color:"#ffaa00", label:"C002 rerouted" }],
+  // Turn 3 – recovery; shipper moves C004 Ahmedabad→Jaipur
+  [{ from:"Ahmedabad", to:"Jaipur",    routeId:"Ahmedabad-Jaipur",   color:"#a855f7", label:"C004" },
+   { from:"Bangalore", to:"Pune",      routeId:"Bangalore-Pune",     color:"#00d4ff", label:"C003" }],
+  // Turn 4 – all done; flash all cities
+  [],
+];
+
+const SCRIPT = [
+  {
+    turn:0, otif:0, deliveries:0,
+    title:"Supply Network Online",
+    icon:"🟢", event:null,
+    blocked:[], recovering:[], disruptions:[],
+    coalition:false,
+    cargo:[
+      {id:"C001",status:"transit" },{id:"C002",status:"pending"},
+      {id:"C003",status:"transit" },{id:"C004",status:"transit"},
+      {id:"C005",status:"pending" },
+    ],
+    actions:{
+      carrier_0:       {action:"WAIT",                    r:0.00,reasoning:"Assessing network state..."},
+      warehouse_0:     {action:"WAIT",                    r:0.00,reasoning:"Monitoring cargo queues..."},
+      customs_broker_0:{action:"WAIT",                    r:0.00,reasoning:"Checking port clearances..."},
+      insurer_0:       {action:"WAIT",                    r:0.00,reasoning:"Risk assessment initialising..."},
+      shipper_0:       {action:"WAIT",                    r:0.00,reasoning:"Coordinating pickups..."},
+      geo_analyst_0:   {action:"WAIT",                    r:0.00,reasoning:"Scanning geopolitical feeds..."},
+    },
+    logs:[
+      {icon:"🟢",text:"<strong>Network initialised.</strong> 10 cities · 13 routes · 6 agents online."},
+      {icon:"📦",text:"5 cargo items queued. 2 cold-chain, 1 urgent, 2 standard."},
+      {icon:"🤖",text:"Theory-of-mind belief tracking enabled across all agents."},
+    ],
+    rewards:{R1:0,R2:0,R3:0,R4:0,R5:0,R7:0},
+  },
+  {
+    turn:1, otif:0, deliveries:0,
+    title:"⚠️ FLOOD — Mumbai Hub Disrupted",
+    icon:"🌊", event:"FLOOD",
+    blocked:["Mumbai-Pune","Mumbai-Ahmedabad","Mumbai-Surat"],
+    recovering:[], disruptions:["Mumbai"],
+    coalition:false,
+    cargo:[
+      {id:"C001",status:"transit" },{id:"C002",status:"BLOCKED"},
+      {id:"C003",status:"transit" },{id:"C004",status:"transit"},
+      {id:"C005",status:"pending" },
+    ],
+    actions:{
+      carrier_0:       {action:"REROUTE",                 r:-0.40,reasoning:"Mumbai blocked → Kolkata-Hyderabad corridor"},
+      warehouse_0:     {action:"PROPOSE_COALITION",       r: 0.10,reasoning:"Emergency coalition COAL_01 — requesting all"},
+      customs_broker_0:{action:"PRIORITIZE_CARGO",        r: 0.20,reasoning:"C002 pharma escalated — priority CRITICAL"},
+      insurer_0:       {action:"MAKE_BID",                r: 0.00,reasoning:"Bidding for excess carrier capacity..."},
+      shipper_0:       {action:"REQUEST_TRANSFER",        r: 0.10,reasoning:"Requesting Pune depot capacity"},
+      geo_analyst_0:   {action:"ISSUE_GEOPOLITICAL_ALERT",r: 0.30,reasoning:"Flood alert — SW corridor compromised"},
+    },
+    logs:[
+      {icon:"🌊",text:"<strong>FLOOD DETECTED</strong> at Mumbai. Severity 4/5."},
+      {icon:"🔴",text:"Routes blocked: Mumbai–Pune, Mumbai–Ahmedabad, Mumbai–Surat."},
+      {icon:"🚨",text:"Cargo C002 STRANDED at Mumbai origin node."},
+      {icon:"🌐",text:"GeoAnalyst issuing geopolitical alert for SW corridor."},
+    ],
+    rewards:{R1:0,R2:0,R3:0.2,R4:0,R5:-0.1,R7:-0.4},
+  },
+  {
+    turn:2, otif:20, deliveries:1,
+    title:"🤝 Coalition COAL_01 — Emergency Response",
+    icon:"🤝", event:"COALITION_FORM",
+    blocked:["Mumbai-Pune","Mumbai-Ahmedabad","Mumbai-Surat"],
+    recovering:[], disruptions:["Mumbai"],
+    coalition:true,
+    cargo:[
+      {id:"C001",status:"DELIVERED"},{id:"C002",status:"REROUTING"},
+      {id:"C003",status:"transit"  },{id:"C004",status:"transit"},
+      {id:"C005",status:"transit"  },
+    ],
+    actions:{
+      carrier_0:       {action:"REROUTE",                 r:0.80,reasoning:"C002 via Kolkata–Hyderabad (+1500km)"},
+      warehouse_0:     {action:"JOIN_COALITION",          r:0.30,reasoning:"COAL_01 joined — capacity pool shared"},
+      customs_broker_0:{action:"DEPLOY_COLD_STORAGE",     r:0.90,reasoning:"C003 cold chain secured at Pune depot"},
+      insurer_0:       {action:"ACCEPT_BID",              r:0.20,reasoning:"Carrier bid accepted — $1,200 capacity"},
+      shipper_0:       {action:"JOIN_COALITION",          r:0.30,reasoning:"COAL_01 joined — fleet redistribution"},
+      geo_analyst_0:   {action:"NEGOTIATE_TRADE_CORRIDOR",r:0.50,reasoning:"Gujarat–Rajasthan alternative opened"},
+    },
+    logs:[
+      {icon:"✅",text:"<strong>C001 DELIVERED</strong> Delhi→Jaipur. On time. +1.0 R1 reward."},
+      {icon:"🤝",text:"Coalition COAL_01 formed — carrier, warehouse, shipper."},
+      {icon:"❄️",text:"Cold storage deployed for C003 pharma cargo at Pune."},
+      {icon:"🛤️",text:"GeoAnalyst opens Gujarat–Rajasthan alternative corridor."},
+    ],
+    rewards:{R1:1.0,R2:0.3,R3:0.4,R4:0.9,R5:0.2,R7:-0.8},
+  },
+  {
+    turn:3, otif:60, deliveries:3,
+    title:"🔄 Stochastic Recovery — Route Healing",
+    icon:"🔄", event:"ROUTE_RECOVERY",
+    blocked:["Mumbai-Pune","Mumbai-Ahmedabad"],
+    recovering:["Mumbai-Surat"],
+    disruptions:["Mumbai"],
+    coalition:true,
+    cargo:[
+      {id:"C001",status:"DELIVERED"},{id:"C002",status:"DELIVERED"},
+      {id:"C003",status:"DELIVERED"},{id:"C004",status:"transit"},
+      {id:"C005",status:"transit"  },
+    ],
+    actions:{
+      carrier_0:       {action:"REROUTE",    r:1.20,reasoning:"C005 final leg to Delhi via Jaipur"},
+      warehouse_0:     {action:"WAIT",       r:0.50,reasoning:"Coalition handoff complete — monitoring"},
+      customs_broker_0:{action:"ACCEPT_BID", r:1.10,reasoning:"Cross-region capacity settled"},
+      insurer_0:       {action:"WAIT",       r:0.80,reasoning:"No claims. Reputation +0.2"},
+      shipper_0:       {action:"REROUTE",    r:1.00,reasoning:"C004 on final approach to Jaipur"},
+      geo_analyst_0:   {action:"WAIT",       r:0.60,reasoning:"Mumbai–Surat 15% early recovery ✓"},
+    },
+    logs:[
+      {icon:"✅",text:"<strong>C002 DELIVERED</strong> via Kolkata–Hyderabad reroute. On time."},
+      {icon:"✅",text:"<strong>C003 DELIVERED</strong> Bangalore→Pune. Cold chain intact."},
+      {icon:"🔄",text:"<strong>Route healing:</strong> Mumbai–Surat recovering (15% early recovery)."},
+      {icon:"📊",text:"OTIF 60%. Coalition score: 0.9. Carbon penalty within threshold."},
+    ],
+    rewards:{R1:2.0,R2:0.6,R3:0.6,R4:1.8,R5:0.5,R7:-1.2},
+  },
+  {
+    turn:4, otif:100, deliveries:5,
+    title:"✅ All Cargo Delivered — OTIF 100%",
+    icon:"🏆", event:"COMPLETE",
+    blocked:[], recovering:[], disruptions:[],
+    coalition:false,
+    cargo:[
+      {id:"C001",status:"DELIVERED"},{id:"C002",status:"DELIVERED"},
+      {id:"C003",status:"DELIVERED"},{id:"C004",status:"DELIVERED"},
+      {id:"C005",status:"DELIVERED"},
+    ],
+    actions:{
+      carrier_0:       {action:"WAIT",r:2.10,reasoning:"Mission complete. All cargo delivered ✓"},
+      warehouse_0:     {action:"WAIT",r:1.80,reasoning:"COAL_01 dissolved gracefully ✓"},
+      customs_broker_0:{action:"WAIT",r:2.30,reasoning:"All clearances verified. Zero breaches ✓"},
+      insurer_0:       {action:"WAIT",r:1.50,reasoning:"No claims filed. Reputation +0.4 ✓"},
+      shipper_0:       {action:"WAIT",r:1.90,reasoning:"Fleet returned. Efficiency 94% ✓"},
+      geo_analyst_0:   {action:"WAIT",r:1.20,reasoning:"All alerts cleared. Routes nominal ✓"},
+    },
+    logs:[
+      {icon:"✅",text:"<strong>C004 DELIVERED</strong> Surat→Jaipur. On time."},
+      {icon:"✅",text:"<strong>C005 DELIVERED</strong> Hyderabad→Delhi. On time."},
+      {icon:"🏆",text:"<strong>EPISODE COMPLETE.</strong> OTIF: 100%. Score: 1.00."},
+      {icon:"🌱",text:"Carbon R7: −1.2 (within acceptable reroute threshold)."},
+      {icon:"🤖",text:"Anti-cheat R6: 0.0 — zero violations. Clean episode."},
+    ],
+    rewards:{R1:3.0,R2:0.9,R3:0.8,R4:1.8,R5:0.9,R7:-1.2},
+  },
+];
+
+let STEP_LABELS = ["Init","Flood","Coalition","Recovery","Done ✓"];
+
+// ══════════════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════════════
+let simTurn = 0, simRunning = false, simTimer = null;
+
+// ══════════════════════════════════════════════════════════════════
+//  BACKGROUND STARS
+// ══════════════════════════════════════════════════════════════════
+(function(){
+  const c = document.getElementById('bg-canvas');
+  const x = c.getContext('2d');
+  let W,H,stars=[];
+  function resize(){ W=c.width=innerWidth; H=c.height=innerHeight;
+    stars=Array.from({length:100},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*.9+.2,s:Math.random()*.12+.04,o:Math.random()*.5+.1})); }
+  function draw(){
+    x.clearRect(0,0,W,H);
+    [[W*.1,H*.3,260,'#5965d3'],[W*.85,H*.65,180,'#00d4ff'],[W*.5,H*.85,220,'#a855f7']].forEach(([cx,cy,r,col])=>{
+      const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,col+'18');g.addColorStop(1,'transparent');
+      x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();
+    });
+    stars.forEach(s=>{ s.y-=s.s; if(s.y<0){s.y=H;s.x=Math.random()*W;}
+      x.beginPath();x.arc(s.x,s.y,s.r,0,Math.PI*2);x.fillStyle=`rgba(255,255,255,${s.o})`;x.fill(); });
+    requestAnimationFrame(draw);
+  }
+  resize(); addEventListener('resize',resize); draw();
+})();
+
+// ══════════════════════════════════════════════════════════════════
+//  LEAFLET MAP
+// ══════════════════════════════════════════════════════════════════
+let map, routePolylines = {}, cityMarkers = {}, truckMarkers = [],
+    destPins = [], animFrame = null;
+
+function initMap(){
+  map = L.map('leaflet-map',{
+    center:[20.5,78.5], zoom:5, zoomSnap:.25,
+    zoomControl:false, attributionControl:false,
+    preferCanvas:false,
+  });
+
+  // Keyless dark basemap. (CARTO's tiles now need an API key and watermark the map without one.)
+  L.control.attribution({prefix:false,position:'topright'}).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{
+    maxZoom:16, attribution:'Tiles &copy; Esri',
+  }).addTo(map);
+
+  initSea();
+
+  // Draw all routes
+  ROUTES.forEach(r=>{
+    const from = CITY_LL[r.from], to = CITY_LL[r.to];
+    // Subtle arc via midpoint offset
+    const mid = [(from[0]+to[0])/2 + (Math.random()-.5)*.4,
+                 (from[1]+to[1])/2 + (Math.random()-.5)*.4];
+
+    // Glow layer (thicker, more transparent)
+    const glow = L.polyline([from, mid, to],{
+      color:'#00d4ff', weight:6, opacity:.12,
+      smoothFactor:1,
+    }).addTo(map);
+
+    // Main line
+    const line = L.polyline([from, mid, to],{
+      color:'#00d4ff', weight:2, opacity:.75,
+      smoothFactor:1,
+    }).addTo(map);
+
+    routePolylines[r.id] = { line, glow, mid };
+  });
+
+  // City markers
+  Object.entries(CITY_LL).forEach(([name, ll])=>{
+    const el = document.createElement('div');
+    el.className = 'city-marker';
+    el.id = `cm-${name}`;
+    const lbl = document.createElement('div');
+    lbl.className = 'city-label';
+    lbl.textContent = name.substring(0,3).toUpperCase();
+    el.appendChild(lbl);
+
+    const icon = L.divIcon({ className:'', html:el.outerHTML, iconSize:[14,14], iconAnchor:[7,7] });
+    const marker = L.marker(ll,{ icon, zIndexOffset:1000 }).addTo(map);
+    cityMarkers[name] = marker;
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  SEA LANES AND SHIPS
+// ══════════════════════════════════════════════════════════════════
+let seaLayer, seaLines={};
+const lineKey=(a,b)=>[a,b].sort().join('|');
+
+function initSea(){
+  seaLayer=L.layerGroup().addTo(map);
+  SEA_LANES.forEach(l=>{
+    l.path=[CITY_LL[l.from],...l.via,CITY_LL[l.to]];
+    seaLines[lineKey(l.from,l.to)]={ lane:l,
+      glow:L.polyline(l.path,{color:'#00e6cc',weight:8,opacity:.08}).addTo(seaLayer),
+      line:L.polyline(l.path,{color:'#00e6cc',weight:2,opacity:.7,dashArray:'9 7'}).addTo(seaLayer),
+    };
+  });
+  PORTS.forEach(p=>L.marker(CITY_LL[p],{interactive:false,
+    icon:L.divIcon({className:'port-mark',html:'⚓',iconSize:[16,16],iconAnchor:[-7,20]})}).addTo(seaLayer));
+}
+
+// Show or hide the lanes and fit the map to whatever is drawn
+function setSeaVisible(on){
+  on ? seaLayer.addTo(map) : map.removeLayer(seaLayer);
+  document.getElementById('map-legend').classList.toggle('no-sea',!on);
+  document.getElementById('map-title').textContent=
+    `Supply Network — India · 10 Cities · 13 Roads${on?' · 3 Sea Lanes':''}`;
+  const pts=Object.values(CITY_LL).concat(on?SEA_LANES.flatMap(l=>l.via):[]);
+  map.fitBounds(pts,{paddingTopLeft:[30,30],paddingBottomRight:[30,125],animate:false});
+}
+
+function setSeaBlocked(keys){
+  Object.entries(seaLines).forEach(([k,s])=>{
+    const c=keys.includes(k)?'#ff4444':'#00e6cc';
+    s.line.setStyle({color:c}); s.glow.setStyle({color:c});
+  });
+}
+
+// Sail a ship along its lane at a steady speed and return a promise
+function animateShip(j,durationMs){
+  return new Promise(resolve=>{
+    const s=seaLines[j.line];
+    if(!s){ resolve(); return; }
+    const path=s.lane.from===j.from ? s.lane.path : [...s.lane.path].reverse();
+    const at=[0];
+    for(let i=1;i<path.length;i++) at.push(at[i-1]+map.distance(path[i-1],path[i]));
+    const total=at[at.length-1], gone=runId;
+
+    const icon=east=>L.divIcon({className:'',iconSize:[44,44],iconAnchor:[22,22],
+      html:`<div class="ship-wrap"><div class="ship-pulse" style="border-color:${j.color}"></div>
+        <div class="ship-body" style="transform:scaleX(${east?-1:1});filter:drop-shadow(0 0 9px ${j.color})">🚢</div></div>`});
+    let east=null;
+    const ship=L.marker(path[0],{icon:icon(true),zIndexOffset:2500}).addTo(map);
+    const wake=L.polyline([path[0]],{color:j.color,weight:3,opacity:.9,dashArray:'6 5'}).addTo(map);
+    truckMarkers.push(ship,wake);      // cleared with the trucks on the next turn or reset
+    if(j.label) ship.bindTooltip(j.label,{permanent:true,direction:'top',offset:[0,-16],className:'ship-tip'});
+
+    const t0=performance.now();
+    (function tick(now){
+      if(gone!==runId){ resolve(); return; }
+      const t=Math.min(Math.max((now-t0)/durationMs,0),1), d=t*total;
+      let i=1; while(i<path.length-1 && at[i]<d) i++;
+      const f=(d-at[i-1])/((at[i]-at[i-1])||1), a=path[i-1], b=path[i];
+      const pos=[a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f];
+      if(east!==(b[1]>=a[1])){ east=b[1]>=a[1]; ship.setIcon(icon(east)); }
+      ship.setLatLng(pos);
+      wake.setLatLngs([...path.slice(0,i),pos]);
+      if(t<1){ requestAnimationFrame(tick); return; }
+      const pin=L.marker(CITY_LL[j.to],{icon:makeDestPin(j.color),zIndexOffset:3000}).addTo(map);
+      destPins.push(pin);
+      showBanner('🚢',`${j.label} shipped → ${j.to}`,'#00e6cc');
+      setTimeout(resolve,500);
+    })(t0);
+  });
+}
+
+// Update route visual state
+function setRouteState(routeId, state){
+  const r = routePolylines[routeId];
+  if(!r) return;
+  const colors = { open:'#00d4ff', blocked:'#ff4444', recovering:'#ffaa00' };
+  const glowOp = { open:.12, blocked:.25, recovering:.18 };
+  const col = colors[state] || '#00d4ff';
+  r.line.setStyle({ color:col, opacity: state==='open'?.75:.9,
+    dashArray: state==='recovering'?'8,5':null });
+  r.glow.setStyle({ color:col, opacity: glowOp[state]||.12 });
+}
+
+// Update city node state
+function setCityState(city, state){
+  // Recreate icon with updated class
+  const el = document.createElement('div');
+  el.className = 'city-marker' + (state==='disrupted'?' disrupted':state==='recovering'?' recovering':'');
+  const lbl = document.createElement('div');
+  lbl.className = 'city-label';
+  lbl.textContent = city.substring(0,3).toUpperCase();
+  el.appendChild(lbl);
+  const icon = L.divIcon({ className:'', html:el.outerHTML, iconSize:[14,14], iconAnchor:[7,7] });
+  if(cityMarkers[city]) cityMarkers[city].setIcon(icon);
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  TRUCK ANIMATION
+// ══════════════════════════════════════════════════════════════════
+
+function makeTruckIcon(color='#00d4ff', angle=0, blocked=false){
+  return L.divIcon({
+    className:'',
+    html:`<div class="truck-wrap${blocked?' blocked':''}">
+      <div class="truck-pulse" style="border-color:${color}"></div>
+      <div class="truck-body" style="transform:scaleX(${angle>90&&angle<270?-1:1});filter:drop-shadow(0 0 8px ${color}) drop-shadow(0 0 18px ${color})">🚚</div>
+    </div>`,
+    iconSize:[40,40], iconAnchor:[20,20],
+  });
+}
+
+function makeDestPin(color='#00ff88'){
+  return L.divIcon({
+    className:'',
+    html:`<div class="dest-pin" style="filter:drop-shadow(0 0 6px ${color})">📍</div>`,
+    iconSize:[24,28], iconAnchor:[12,28],
+  });
+}
+
+// Animate a truck from city A to city B and return a promise
+function animateTruck(journey, durationMs=2800){
+  return new Promise(resolve=>{
+    const fromLL = CITY_LL[journey.from];
+    const toLL   = CITY_LL[journey.to];
+    if(!fromLL || !toLL){ resolve(); return; }
+
+    // Angle for truck facing
+    const dx = toLL[1]-fromLL[1], dy = toLL[0]-fromLL[0];
+    const angle = Math.atan2(dx, dy) * 180/Math.PI;
+
+    // Create truck marker at start
+    const truck = L.marker(fromLL,{
+      icon: makeTruckIcon(journey.color, angle),
+      zIndexOffset: 2000,
+    }).addTo(map);
+    truckMarkers.push(truck);
+
+    // Draw route highlight
+    const route = ROUTES.find(r=>r.id===journey.routeId);
+    const mid = route && routePolylines[route.id]
+      ? routePolylines[route.id].mid
+      : [(fromLL[0]+toLL[0])/2, (fromLL[1]+toLL[1])/2];
+
+    // Animated route trail
+    const trail = L.polyline([fromLL],{
+      color: journey.color, weight:3, opacity:.9,
+    }).addTo(map);
+
+    // Update HUD
+    if(!LIVE){   // live runs fill the HUD from the episode itself
+      document.getElementById('hud-dist').textContent  = route ? route.dist+'km' : '—';
+      document.getElementById('hud-speed').textContent  = '~85 km/h';
+      document.getElementById('hud-eta').textContent   = route ? Math.ceil(route.dist/85/1)+'h' : '—';
+    }
+
+    const steps = 120, interval = durationMs / steps;
+    let step = 0;
+    const pts = [fromLL];
+
+    const tick = setInterval(()=>{
+      step++;
+      const t = step/steps;
+      const ease = t<.5 ? 2*t*t : -1+(4-2*t)*t; // ease in-out
+
+      // Quadratic bezier: from → mid → to
+      const lat = (1-ease)*(1-ease)*fromLL[0] + 2*(1-ease)*ease*mid[0] + ease*ease*toLL[0];
+      const lng = (1-ease)*(1-ease)*fromLL[1] + 2*(1-ease)*ease*mid[1] + ease*ease*toLL[1];
+
+      truck.setLatLng([lat,lng]);
+
+      // Grow trail
+      pts.push([lat,lng]);
+      trail.setLatLngs(pts);
+
+      if(step >= steps){
+        clearInterval(tick);
+        // Show destination pin
+        const pin = L.marker(toLL,{ icon:makeDestPin(journey.color), zIndexOffset:3000 }).addTo(map);
+        destPins.push(pin);
+
+        // Delivery burst notification
+        showBanner('✅', `${journey.label || 'Cargo'} delivered → ${journey.to}`, '#00ff88');
+
+        // Remove trail after a moment
+        setTimeout(()=>{ map.removeLayer(trail); resolve(); }, 800);
+      }
+    }, interval);
+  });
+}
+
+// Run all truck journeys for a turn sequentially
+async function runJourneys(turn){
+  const journeys = JOURNEYS[turn] || [];
+  for(const j of journeys){
+    await animateTruck(j, 2600);
+    await sleep(300);
+  }
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ══════════════════════════════════════════════════════════════════
+//  CHART
+// ══════════════════════════════════════════════════════════════════
+let chart;
+function initChart(){
+  const ctx = document.getElementById('otif-chart').getContext('2d');
+  chart = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:['T0'],
+      datasets:[{
+        label:'OTIF %', data:[0],
+        borderColor:'#00d4ff', backgroundColor:'rgba(0,212,255,.07)',
+        borderWidth:2, pointBackgroundColor:'#00d4ff',
+        pointRadius:4, fill:true, tension:.45,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      animation:{duration:600},
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,.35)',font:{size:9}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{min:0,max:100,ticks:{color:'rgba(255,255,255,.35)',font:{size:9}},grid:{color:'rgba(255,255,255,.04)'}},
+      },
+      plugins:{legend:{display:false}},
+    },
+  });
+}
+function pushChart(turn,otif){
+  chart.data.labels.push(`T${turn}`);
+  chart.data.datasets[0].data.push(otif);
+  chart.update();
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  REWARD BARS
+// ══════════════════════════════════════════════════════════════════
+const RDEFS=[
+  {k:'R1',l:'R1 Delivery',  from:'#00ff88',to:'#00d4ff'},
+  {k:'R2',l:'R2 Coalition', from:'#5965d3',to:'#a855f7'},
+  {k:'R3',l:'R3 Negotiate', from:'#ffaa00',to:'#ff6b00'},
+  {k:'R4',l:'R4 Cold Chain',from:'#00d4ff',to:'#00ff88'},
+  {k:'R5',l:'R5 Efficiency',from:'#a855f7',to:'#ec4899'},
+  {k:'R7',l:'R7 Carbon',    from:'#ff4444',to:'#ffaa00'},
+];
+function initRBars(){
+  document.getElementById('reward-bars').innerHTML = RDEFS.map(d=>`
+    <div class="reward-row">
+      <span class="reward-label">${d.l}</span>
+      <div class="reward-bar-bg">
+        <div class="reward-bar" id="rb-${d.k}"
+          style="background:linear-gradient(90deg,${d.from},${d.to});width:0%"></div>
+      </div>
+      <span class="reward-val" id="rv-${d.k}" style="color:${d.from}">0.0</span>
+    </div>`).join('');
+}
+function updateRBars(rw){
+  RDEFS.forEach(d=>{
+    const v=rw[d.k]||0;
+    document.getElementById(`rb-${d.k}`).style.width=Math.min(Math.abs(v)/3.5*100,100)+'%';
+    const el=document.getElementById(`rv-${d.k}`);
+    el.textContent=(v>=0?'+':'')+v.toFixed(1);
+    el.style.color=v<0?'#ff4444':d.from;
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  AGENT CARDS
+// ══════════════════════════════════════════════════════════════════
+const ACOLORS={
+  REROUTE:[0,212,255],PROPOSE_COALITION:[89,101,211],JOIN_COALITION:[89,101,211],
+  DEPLOY_COLD_STORAGE:[0,200,255],PRIORITIZE_CARGO:[255,170,0],
+  ISSUE_GEOPOLITICAL_ALERT:[236,72,153],NEGOTIATE_TRADE_CORRIDOR:[236,72,153],
+  MAKE_BID:[168,85,247],ACCEPT_BID:[0,255,136],REQUEST_TRANSFER:[249,115,22],
+  WAIT:[60,60,80],
+};
+function initCards(){
+  document.getElementById('agents-grid').innerHTML = AGENTS.map(a=>`
+    <div class="agent-card" id="card-${a.id}" style="--agent-color:${a.color}">
+      <div class="coalition-dot" id="cd-${a.id}"></div>
+      <div class="agent-header">
+        <div class="agent-icon">${a.icon}</div>
+        <div class="agent-meta">
+          <div class="agent-name">${a.label}</div>
+          <div class="agent-role">${a.id}</div>
+        </div>
+        <div class="agent-reward" id="ar-${a.id}">+0.00</div>
+      </div>
+      <div class="action-badge" id="ab-${a.id}">WAIT</div>
+      <div class="reasoning" id="rs-${a.id}">Ready.</div>
+    </div>`).join('');
+}
+function updateCards(actions, coalition){
+  AGENTS.forEach(a=>{
+    const act=actions[a.id]; if(!act) return;
+    document.getElementById(`ar-${a.id}`).textContent=(act.r>=0?'+':'')+act.r.toFixed(2);
+    document.getElementById(`rs-${a.id}`).textContent=act.reasoning;
+    const rgb=ACOLORS[act.action]||[60,60,80];
+    const ab=document.getElementById(`ab-${a.id}`);
+    ab.textContent=act.action.replace(/_/g,' ');
+    ab.className='action-badge'+(act.action!=='WAIT'?' live':'');
+    ab.style.setProperty('--ar',rgb[0]);ab.style.setProperty('--ag',rgb[1]);ab.style.setProperty('--ab',rgb[2]);
+    document.getElementById(`cd-${a.id}`).className='coalition-dot'+(coalition?' on':'');
+    document.getElementById(`card-${a.id}`).classList.toggle('active',act.action!=='WAIT');
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  TIMELINE
+// ══════════════════════════════════════════════════════════════════
+function initTimeline(){
+  const track=document.getElementById('tl-track');
+  track.querySelectorAll('.tl-step').forEach(e=>e.remove());
+  STEP_LABELS.forEach((label,i)=>{
+    const s=document.createElement('div');
+    s.className='tl-step';
+    s.innerHTML=`<div class="tl-dot" id="td-${i}"></div><div class="tl-label">${label}</div>`;
+    track.appendChild(s);
+  });
+}
+function updateTimeline(turn){
+  document.getElementById('tl-prog').style.width=(turn/Math.max(STEP_LABELS.length-1,1)*100)+'%';
+  document.getElementById('tdisplay').textContent=turn;
+  STEP_LABELS.forEach((_,i)=>{
+    const d=document.getElementById(`td-${i}`); if(!d) return;
+    d.className='tl-dot '+(i<turn?'done':i===turn?'now':'');
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  EVENT LOG
+// ══════════════════════════════════════════════════════════════════
+function addLogs(turn, entries){
+  const log=document.getElementById('event-log');
+  entries.forEach((e,i)=>setTimeout(()=>{
+    const div=document.createElement('div'); div.className='log-entry';
+    div.innerHTML=`<span class="log-icon">${e.icon}</span><span class="log-turn">T${turn}</span><span class="log-text">${e.text}</span>`;
+    log.prepend(div);
+  },i*180));
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  BANNER
+// ══════════════════════════════════════════════════════════════════
+function showBanner(icon, text, color='#00d4ff'){
+  const el=document.getElementById('event-banner');
+  document.getElementById('eb-icon').textContent=icon;
+  document.getElementById('eb-text').textContent=text;
+  el.style.borderColor=color; el.style.color=color;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),3000);
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  CARGO PILLS
+// ══════════════════════════════════════════════════════════════════
+function updateCargoPills(cargo){
+  document.getElementById('cargo-pills').innerHTML=cargo.map(c=>`
+    <span class="cargo-pill ${c.status}">${c.id} ${
+      c.status==='DELIVERED'?'✓':c.status==='BLOCKED'?'✗':c.status==='REROUTING'?'↻':'→'
+    }</span>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  APPLY FRAME
+// ══════════════════════════════════════════════════════════════════
+async function applyFrame(frame){
+  // Routes
+  ROUTES.forEach(r=>{
+    const state = frame.blocked.includes(r.id) ? 'blocked'
+                : frame.recovering.includes(r.id) ? 'recovering' : 'open';
+    setRouteState(r.id, state);
+  });
+
+  // Cities
+  Object.keys(CITY_LL).forEach(c=>{
+    setCityState(c, frame.disruptions.includes(c)?'disrupted':'normal');
+  });
+
+  // Clear old trucks & pins from previous turn
+  truckMarkers.forEach(m=>map.removeLayer(m)); truckMarkers=[];
+  destPins.forEach(m=>map.removeLayer(m));     destPins=[];
+
+  // Agent cards
+  updateCards(frame.actions, frame.coalition);
+  updateRBars(frame.rewards);
+  updateTimeline(frame.turn);
+  updateCargoPills(frame.cargo);
+
+  // Header
+  document.getElementById('stext').textContent = frame.title;
+  document.getElementById('otif-badge').textContent = `OTIF ${frame.otif}%`;
+  document.getElementById('fs-del').textContent = `${frame.deliveries}/5`;
+  document.getElementById('fs-blk').textContent  = frame.blocked.length;
+  document.getElementById('fs-coal').textContent = frame.coalition ? 'COAL_01 ✓' : '—';
+
+  // Status dot colour
+  const sdot=document.getElementById('sdot');
+  sdot.style.background = frame.otif===100?'#00ff88':frame.blocked.length?'#ff4444':'#00d4ff';
+  sdot.style.boxShadow  = `0 0 8px ${sdot.style.background}`;
+
+  // OTIF chart
+  pushChart(frame.turn, frame.otif);
+
+  // Event log
+  addLogs(frame.turn, frame.logs||[]);
+
+  // HUD defaults if no journey
+  if(!(JOURNEYS[frame.turn]||[]).length){
+    document.getElementById('hud-dist').textContent  = '—';
+    document.getElementById('hud-speed').textContent = '—';
+    document.getElementById('hud-eta').textContent   = '—';
+  }
+
+  // Banner for special events
+  const banners={
+    FLOOD:          ['🌊','FLOOD DETECTED — Mumbai hub disrupted','#ff4444'],
+    COALITION_FORM: ['🤝','Coalition COAL_01 formed — emergency response','#5965d3'],
+    ROUTE_RECOVERY: ['🔄','Stochastic recovery — Mumbai–Surat healing (15% early)','#ffaa00'],
+    COMPLETE:       ['🏆','EPISODE COMPLETE — OTIF 100% — Score: 1.00','#00ff88'],
+  };
+  if(frame.event && banners[frame.event]){
+    const [i,t,c]=banners[frame.event];
+    setTimeout(()=>showBanner(i,t,c),400);
+  }
+
+  // Run truck journeys for this turn
+  await runJourneys(frame.turn);
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  SIMULATION CONTROL
+// ══════════════════════════════════════════════════════════════════
+async function startSim(){
+  if(simRunning) return;
+  if(LIVE) return runLive();
+  simRunning=true;
+  document.getElementById('run-btn').disabled=true;
+  document.getElementById('run-btn').textContent='⏳ Running...';
+
+  const id=++runId;
+  for(let t=0; t<SCRIPT.length; t++){
+    simTurn=t;
+    await applyFrame(SCRIPT[t]);
+    if(id!==runId) return;
+    if(t < SCRIPT.length-1) await sleep(600);
+  }
+
+  simRunning=false;
+  document.getElementById('run-btn').textContent='✓ Complete';
+}
+
+function resetSim(){
+  runId++; simRunning=false; simTurn=0;
+  clearTimeout(simTimer);
+  truckMarkers.forEach(m=>map.removeLayer(m)); truckMarkers=[];
+  destPins.forEach(m=>map.removeLayer(m));     destPins=[];
+  ROUTES.forEach(r=>setRouteState(r.id,'open'));
+  setSeaBlocked([]);
+  Object.keys(CITY_LL).forEach(c=>setCityState(c,'normal'));
+  chart.data.labels=['T0']; chart.data.datasets[0].data=[0]; chart.update();
+  updateRBars({R1:0,R2:0,R3:0,R4:0,R5:0,R7:0});
+  updateCards(Object.fromEntries(AGENTS.map(a=>[a.id,{action:'WAIT',r:0,reasoning:'Ready.'}])),false);
+  document.getElementById('otif-badge').textContent='OTIF — %';
+  document.getElementById('stext').textContent='READY — PRESS RUN';
+  document.getElementById('event-log').innerHTML='';
+  document.getElementById('fs-del').textContent=LIVE?'—':'0/5';
+  document.getElementById('fs-blk').textContent='0';
+  document.getElementById('fs-coal').textContent='—';
+  document.getElementById('hud-dist').textContent='—';
+  document.getElementById('hud-speed').textContent='—';
+  document.getElementById('hud-eta').textContent='—';
+  document.getElementById('cargo-pills').innerHTML='';
+  document.getElementById('run-btn').disabled=false;
+  document.getElementById('run-btn').textContent='▶ Run Simulation';
+  updateTimeline(0);
+  document.querySelectorAll('.tl-dot').forEach(d=>d.className='tl-dot');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  LIVE MODE — frames come from GET /api/run (demo/episode_stream.py)
+//  Opened without the server, the page stays on the scripted preview.
+// ══════════════════════════════════════════════════════════════════
+let LIVE=false, runId=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROAD=Object.fromEntries(ROUTES.map(r=>[lineKey(r.from,r.to),r.id]));
+const liveLog=(turn,logs)=>addLogs(turn,logs.map(l=>({icon:esc(l.icon),text:esc(l.text)})));
+
+function setCardVisibility(ids){
+  AGENTS.forEach(a=>{ $(`card-${a.id}`).hidden = !ids.includes(a.id); });
+  $('agents-title').textContent = `${ids.length} Agents`;
+}
+
+function setTimeline(maxTurns){
+  STEP_LABELS=Array.from({length:maxTurns+1},(_,i)=>i%5===0||i===maxTurns?`T${i}`:'');
+  initTimeline();
+}
+
+async function applyLive(f, agents){
+  const blocked=f.blocked.map(k=>ROAD[k]).filter(Boolean);
+  ROUTES.forEach(r=>setRouteState(r.id, blocked.includes(r.id)?'blocked':'open'));
+  setSeaBlocked(f.sea_blocked);
+  const shut=blocked.length+f.sea_blocked.length;
+  Object.keys(CITY_LL).forEach(c=>setCityState(c, f.disruptions.includes(c)?'disrupted':'normal'));
+  truckMarkers.forEach(m=>map.removeLayer(m)); truckMarkers=[];
+  destPins.forEach(m=>map.removeLayer(m));     destPins=[];
+
+  if(Object.keys(f.actions).length) updateCards(f.actions,false);
+  agents.forEach(id=>{
+    const src=f.actions[id]?.source;
+    document.querySelector(`#card-${id} .agent-role`).textContent = src ? `${id} · ${src}` : id;
+    $(`cd-${id}`).className='coalition-dot'+(f.coalition_agents.includes(id)?' on':'');
+  });
+  updateRBars(f.rewards);
+  updateTimeline(f.turn);
+  updateCargoPills(f.cargo);
+  pushChart(f.turn, f.otif);
+  liveLog(f.turn, f.logs);
+
+  $('stext').textContent=$('stext').title=f.title;
+  $('otif-badge').textContent=`OTIF ${f.otif}%`;
+  $('fs-del').textContent=`${f.deliveries}/${f.total}`;
+  $('fs-blk').textContent=shut;
+  $('fs-coal').textContent=f.coalitions||'—';
+  const dot=$('sdot');
+  dot.style.background=shut?'#ff4444':'#00d4ff';
+  dot.style.boxShadow=`0 0 8px ${dot.style.background}`;
+
+  const j0=f.journeys[0];
+  if(j0){
+    $('hud-dist').textContent=j0.km+'km';
+    $('hud-speed').textContent=j0.tons+'t';
+    $('hud-eta').textContent=j0.turns_left;
+  }
+  await Promise.all(f.journeys.map(j=>{
+    const color=(AGENTS.find(a=>a.id===j.agent)||{}).color||'#00d4ff';
+    return j.mode==='sea' ? animateShip({...j,color},4000)
+      : animateTruck({from:j.from, to:j.to, routeId:ROAD[j.line], label:j.label, color},1300);
+  }));
+}
+
+// Yields one parsed JSON object per line of a streaming response
+async function* ndjson(resp){
+  const reader=resp.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf='';
+  for(;;){
+    const {value,done}=await reader.read();
+    if(done) break;
+    buf+=value;
+    for(let i; (i=buf.indexOf('\n'))>=0; buf=buf.slice(i+1)){
+      const line=buf.slice(0,i).trim();
+      if(line) yield JSON.parse(line);
+    }
+  }
+  if(buf.trim()) yield JSON.parse(buf);
+}
+
+async function runLive(){
+  resetSim();
+  const id=++runId; simRunning=true;
+  const btn=$('run-btn'); btn.disabled=true; btn.textContent='⏳ Running...';
+  chart.data.labels=[]; chart.data.datasets[0].data=[];
+  const q=new URLSearchParams({task_id:$('c-task').value, policy:$('c-policy').value,
+                               seed:$('c-seed').value||'42', live:$('c-live').checked, sea:$('c-sea').checked});
+  $('stext').textContent=$('c-live').checked?'FETCHING LIVE DATA…':'STARTING EPISODE…';
+  let agents=[], turn=0, ended=false;
+  try{
+    const resp=await fetch('/api/run?'+q);
+    if(!resp.ok){
+      const body=await resp.json().catch(()=>({}));
+      throw new Error(typeof body.detail==='string'?body.detail:`Server returned ${resp.status}`);
+    }
+    for await(const ev of ndjson(resp)){
+      if(id!==runId) return;
+      if(ev.type==='start'){
+        agents=ev.agents; setCardVisibility(agents); setTimeline(ev.max_turns);
+        $('mode-tag').textContent = ev.policy==='llm' ? `REAL RUN · ${ev.model}` : 'REAL RUN · HEURISTIC';
+      }
+      if(ev.type==='start'||ev.type==='frame'){
+        turn=ev.turn; await applyLive(ev,agents); await sleep(350);
+      }else if(ev.type==='notice'){
+        liveLog(turn,[{icon:'⚠️',text:ev.text}]);
+      }else if(ev.type==='error'){
+        throw new Error(ev.text);
+      }else if(ev.type==='end'){
+        ended=true;
+        const verdict=ev.passed?'PASS':'FAIL', col=ev.passed?'#00ff88':'#ff4444';
+        $('stext').textContent=`${verdict} — score ${ev.score.toFixed(4)} in ${ev.turns} turns`;
+        $('sdot').style.background=col;
+        showBanner(ev.passed?'🏆':'❌',`${verdict} — grader score ${ev.score.toFixed(4)}`,col);
+        const by=Object.entries(ev.actions_chosen_by).map(([k,v])=>`${v} ${k}`).join(', ');
+        liveLog(turn,[
+          {icon:'📊',text:Object.entries(ev.breakdown).map(([k,v])=>`${k}: ${v}`).join(' · ')},
+          {icon:'🤖',text:`Actions chosen by: ${by}`},
+          {icon:ev.passed?'🏆':'❌',text:`Grader: ${verdict}, score ${ev.score.toFixed(4)}`},
+        ]);
+      }
+    }
+    if(id===runId && !ended) throw new Error('Connection closed before the episode finished');
+  }catch(e){
+    if(id!==runId) return;
+    $('stext').textContent='ERROR — '+e.message;
+    showBanner('⚠️',e.message,'#ff4444');
+  }
+  simRunning=false; btn.disabled=false; btn.textContent='▶ Run again';
+}
+
+async function loadSources(){
+  try{
+    const d=await (await fetch('/live_data')).json();
+    $('sources').innerHTML=d.sources.map(s=>
+      `<div class="src ${esc(s.state)}" title="${esc(s.detail)}"><i></i><span><b>${esc(s.name)}</b> ${esc(s.detail)}</span></div>`).join('');
+  }catch(e){ $('sources').textContent='Could not reach /live_data'; }
+}
+
+async function detectServer(){
+  if(!location.protocol.startsWith('http')) return false;
+  try{
+    const r=await fetch('/api/status'); if(!r.ok) return false;
+    const st=await r.json();
+    $('c-task').innerHTML=st.tasks.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} (${esc(t.difficulty)})</option>`).join('');
+    const llm=$('c-policy').querySelector('[value=llm]');
+    llm.disabled=!st.llm.configured;
+    llm.textContent=st.llm.configured?`LLM · ${st.llm.model.split('/').pop()}`:'LLM agents (no API key set)';
+    $('c-sea').onchange=()=>{ if(simRunning) resetSim(); setSeaVisible($('c-sea').checked); };
+    $('controls').hidden=false; $('sources-wrap').hidden=false;
+    $('mode-tag').className='mode-tag live'; $('mode-tag').textContent='CONNECTED';
+    $('hud-speed-l').textContent='Cargo'; $('hud-eta-l').textContent='Turns to spare';
+    return true;
+  }catch(e){ return false; }
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════════════
+window.addEventListener('load',async()=>{
+  initMap();
+  initCards();
+  initRBars();
+  initChart();
+  initTimeline();
+  LIVE=await detectServer();
+  setSeaVisible(LIVE && $('c-sea').checked);      // the scripted preview has no ships
+  if(LIVE){ resetSim(); loadSources(); }
+  else applyFrame(SCRIPT[0]);
+});
+</script>
+</body>
+</html>
